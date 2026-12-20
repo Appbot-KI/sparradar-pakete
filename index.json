@@ -1,0 +1,12 @@
+{
+  "updated": "2026-12-20T19:29:59.599702800+01:00",
+  "packages": {
+    "DE": {
+      "version": "2026-12-20.1",
+      "label": "DE, Stand 20.12.2026",
+      "path": "packages/DE/2026-12-20.1.json",
+      "sha256": "6a2470f872582b44ac91029c8ef86db4b21eb16f70c817f870e951192f1b95aa",
+      "chains": 22
+    }
+  }
+}
