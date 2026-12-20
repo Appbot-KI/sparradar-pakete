@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SparRadar – Einkaufsliste übernehmen</title>
+<style>
+  :root { color-scheme: light dark; --g: #2e7d32; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; max-width: 520px; margin-inline: auto; line-height: 1.45; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .muted { opacity: .7; font-size: .9rem; }
+  .note { background: #fff59d; color: #333; border-radius: 6px; padding: 16px 20px; margin: 20px 0; box-shadow: 0 2px 6px #0003; transform: rotate(-.6deg); }
+  .note h2 { margin: 0 0 8px; font-size: 1.2rem; }
+  .note ul { margin: 0; padding-left: 20px; }
+  a.btn, button { display: block; width: 100%; box-sizing: border-box; text-align: center; padding: 14px; border-radius: 28px; border: 0;
+    background: var(--g); color: #fff; font-size: 1.05rem; text-decoration: none; margin: 10px 0; cursor: pointer; }
+  button.alt { background: transparent; color: var(--g); border: 2px solid var(--g); }
+  .err { color: #c62828; }
+</style>
+</head>
+<body>
+<h1>🛒 SparRadar</h1>
+<div class="muted">Jemand hat dir Artikel für deine Einkaufsliste geschickt.</div>
+<div id="out"></div>
+<script>
+// Inhalt steht nur im Teil nach "#" der Adresse: er wird nie an einen Server geschickt.
+(async () => {
+  const out = document.getElementById('out');
+  const code = location.hash.slice(1).trim();
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  if (!/^[A-Za-z0-9_-]{8,}$/.test(code)) { out.innerHTML = '<p class="err">Dieser Link enthält keine Einkaufsliste.</p>'; return; }
+  let p = null;
+  try {
+    const b64 = code.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((code.length + 3) % 4);
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    p = JSON.parse(await new Response(stream).text());
+  } catch (e) { /* alte Browser ohne DecompressionStream: Liste wird dann nur in der App angezeigt */ }
+  const items = (p && Array.isArray(p.items)) ? p.items.slice(0, 300) : [];
+  const title = p ? (p.type === 'list' && p.name ? p.name : 'Artikel') : 'Einkaufsliste';
+  const appLink = 'intent://import?d=' + code + '#Intent;scheme=sparradar;package=de.sparradar.app;end';
+  out.innerHTML =
+    '<div class="note"><h2>' + esc(title) + '</h2>' +
+    (items.length ? '<ul>' + items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : '<div class="muted">Öffne den Link in SparRadar, um die Artikel zu sehen.</div>') +
+    (p && p.from ? '<div class="muted" style="margin-top:8px">von ' + esc(p.from) + '</div>' : '') + '</div>' +
+    '<a class="btn" href="' + appLink + '">In SparRadar übernehmen</a>' +
+    (items.length ? '<button class="alt" id="copy">Als Text kopieren</button>' : '') +
+    '<p class="muted">Noch kein SparRadar? Die App bekommst du von der Person, die dir die Liste geschickt hat.</p>';
+  const c = document.getElementById('copy');
+  if (c) c.onclick = async () => { await navigator.clipboard.writeText(title + '\n' + items.map(i => '☐ ' + i).join('\n')); c.textContent = 'Kopiert ✓'; };
+})();
+</script>
+</body>
+</html>
