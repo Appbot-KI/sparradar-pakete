@@ -1,0 +1,859 @@
+{
+  "country": "DE",
+  "version": "2026-12-20.1",
+  "label": "DE, Stand 20.12.2026",
+  "templates": {
+    "kaufda": {
+      "name": "Prospekt-Sammelquelle kaufDA",
+      "notes": "Öffentliche kaufDA-Seiten (Next.js). Die Angebote stecken im script id=__NEXT_DATA__ unter props.pageProps.pageInformation.offers.<gruppe>.items. Die Region wird über das Cookie location={lat,lng} gesetzt. /Geschaefte/<Händler> = Top-Angebote, /<Händler>/Sortiment/<Begriff> = Angebote zu einem Begriff. kaufDA drosselt mit HTTP 429.",
+      "vars": {
+        "keywords": [
+          "Milch",
+          "Butter",
+          "Kaese",
+          "Joghurt",
+          "Kaffee",
+          "Bier",
+          "Hackfleisch",
+          "Haehnchen",
+          "Wurst",
+          "Obst",
+          "Gemuese",
+          "Brot",
+          "Eier",
+          "Schokolade",
+          "Nudeln",
+          "Getraenke",
+          "Tiefkuehlkost",
+          "Suessigkeiten"
+        ]
+      },
+      "requests": [
+        {
+          "url": "https://www.kaufda.de/Geschaefte/{slug}",
+          "each": {
+            "slug": {
+              "list": [
+                "${slugs}"
+              ]
+            }
+          },
+          "headers": {
+            "Cookie": "location={\"lat\":{lat},\"lng\":{lon}}"
+          },
+          "attempts": 1,
+          "notFoundEmpty": true
+        },
+        {
+          "url": "https://www.kaufda.de/${slugs}/Sortiment/{kw}",
+          "each": {
+            "kw": {
+              "list": [
+                "${keywords}"
+              ],
+              "userKeywords": true,
+              "transform": "slugWord"
+            }
+          },
+          "headers": {
+            "Cookie": "location={\"lat\":{lat},\"lng\":{lon}}"
+          },
+          "attempts": 1,
+          "notFoundEmpty": true
+        }
+      ],
+      "search": {
+        "url": "https://www.kaufda.de/${slugs}/Sortiment/{q|slugWord}",
+        "headers": {
+          "Cookie": "location={\"lat\":{lat},\"lng\":{lon}}"
+        },
+        "attempts": 1,
+        "notFoundEmpty": true
+      },
+      "extract": {
+        "type": "script",
+        "match": "id=\"__NEXT_DATA__\""
+      },
+      "items": "props/pageProps/pageInformation/offers/*/items/*",
+      "where": [
+        "type=OFFER|"
+      ],
+      "fields": {
+        "chain": "publisherName | chain",
+        "id": "id | prefix:kd: || t:kd:{@chain}:{title}:{@validFrom}",
+        "title": "title | trim",
+        "brand": "brand | trim",
+        "description": "description | trim",
+        "quantityText": "description",
+        "price": "prices/mainPrice",
+        "oldPrice": "prices/secondaryPrice",
+        "unitPriceText": "prices/priceByBaseUnit",
+        "validFrom": "validFrom | date",
+        "validUntil": "validUntil | enddate",
+        "imageUrl": "offerImages/url/normal || offerImages/url/thumbnail",
+        "url": "@chain | chainFlyer",
+        "categoryHint": "categoryPaths/name | joinAll:' '",
+        "note": [
+          "prices/conditions/*/* | dropMatching:'(?i)je(\\s+(stück|set|packung|kg|100\\s*g))?|auch online|ab' | joinAll:' · '",
+          "'UVP' | when:prices/secondaryPriceIsUVP=true | when:@oldPrice"
+        ]
+      },
+      "throttle": {
+        "group": "kaufda",
+        "concurrency": 4,
+        "delayMs": 120,
+        "cacheMinutes": 120,
+        "blockMinutes": 3
+      },
+      "allowEmpty": true,
+      "expectMin": 1,
+      "source": "kaufda",
+      "categoryMode": "preferText",
+      "dedupe": "content"
+    }
+  },
+  "chains": [
+    {
+      "key": "aldinord",
+      "label": "Aldi Nord",
+      "patterns": [
+        "aldi nord"
+      ],
+      "flyerUrl": "https://www.aldi-nord.de/angebote.html",
+      "color": "#1E5AA8",
+      "sources": [
+        {
+          "name": "Aldi Nord direkt",
+          "notes": "Next.js-Seiten angebote.html und angebote-vorschau.html. Produkte stecken als JSON in einem script type=application/json (teils als Text in Text). Jedes Produkt hat name, brandName, promotionPrices[] mit priceValue, validFromLocalDate, validUntilLocalDate, basePrice[], strikePrice.",
+          "requests": [
+            {
+              "url": "https://www.aldi-nord.de/angebote.html"
+            },
+            {
+              "url": "https://www.aldi-nord.de/angebote-vorschau.html"
+            }
+          ],
+          "extract": {
+            "type": "script",
+            "match": "type=\"application/json\"",
+            "contains": "promotionPrices",
+            "parseStrings": true
+          },
+          "items": "**[promotionPrices][name]/promotionPrices/*",
+          "fields": {
+            "id": "t:aldinord:{../objectID || ../name}:{@validFrom}",
+            "title": "../name",
+            "brand": "../brandName",
+            "description": [
+              "../shortDescription",
+              "../salesUnit"
+            ],
+            "quantityText": "../salesUnit",
+            "price": "priceValue",
+            "oldPrice": "strikePrice/strikePriceValue",
+            "unitPriceText": "t:{basePrice/0/basePriceScale | before:' ('} = {basePrice/0/basePriceValue}",
+            "validFrom": "validFromLocalDate",
+            "validUntil": "validUntilLocalDate",
+            "imageUrl": "../assets/0/url | suffix:?wid=400&fmt=jpg",
+            "url": "../productSlug | prefix:https://www.aldi-nord.de/produkt/ | suffix:.html"
+          },
+          "expectMin": 50
+        },
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Aldi-Nord"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "aldisued",
+      "label": "Aldi Süd",
+      "patterns": [
+        "aldi süd",
+        "aldi sud",
+        "aldi sued"
+      ],
+      "flyerUrl": "https://www.aldi-sued.de/angebote",
+      "color": "#00A0E1",
+      "sources": [
+        {
+          "name": "Aldi Süd Schnittstelle",
+          "pcCheck": false,
+          "notes": "Öffentliche Produktsuche api.aldi-sued.de: v2/promotion-tree liefert die Aktionstermine (data.promotions[].onSaleDateFrom), v3/product-search je Termin seitenweise die Artikel (data[], meta.pagination.totalCount). Preise in Cent. Aktionen laufen bis Samstag.",
+          "requests": [
+            {
+              "url": "https://api.aldi-sued.de/v2/promotion-tree?serviceType=walk-in",
+              "discover": {
+                "path": "data/promotions/*/onSaleDateFrom",
+                "var": "date",
+                "filter": "recentWeeks"
+              },
+              "then": {
+                "url": "https://api.aldi-sued.de/v3/product-search?currency=EUR&serviceType=walk-in&promotionKey={date}&limit=60&offset={offset}",
+                "paging": {
+                  "var": "offset",
+                  "step": 60,
+                  "totalPath": "meta/pagination/totalCount",
+                  "max": 600
+                }
+              }
+            }
+          ],
+          "extract": {
+            "type": "json"
+          },
+          "items": "data/*",
+          "where": [
+            "sku",
+            "name"
+          ],
+          "fields": {
+            "id": "t:aldisued:{sku}:{$date}",
+            "title": "name",
+            "brand": "brandName",
+            "description": "sellingSize",
+            "price": "price/amountRelevant | cents || price/amount | cents",
+            "oldPrice": "price/wasPriceDisplay",
+            "unitPrice": "price/comparison | cents | when:@unit",
+            "unit": "price/comparisonDisplay | unitFrom",
+            "validFrom": "$date",
+            "validUntil": "$date | weekSaturday",
+            "imageUrl": "assets/url | first | replace:{width}=>400 | replacePath:{slug}=>urlSlugText",
+            "url": "t:https://www.aldi-sued.de/produkt/{urlSlugText}-{sku} | when:urlSlugText",
+            "categoryHint": "categories/name | joinAll:' '"
+          },
+          "categoryMode": "preferText",
+          "expectMin": 50
+        },
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Aldi-Sued"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "lidl",
+      "label": "Lidl",
+      "patterns": [
+        "lidl"
+      ],
+      "flyerUrl": "https://www.lidl.de/c/online-prospekte/s10005610",
+      "color": "#0050AA",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Lidl"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "penny",
+      "label": "Penny",
+      "patterns": [
+        "penny"
+      ],
+      "flyerUrl": "https://www.penny.de/angebote",
+      "color": "#CD1414",
+      "sources": [
+        {
+          "name": "Penny direkt",
+          "notes": "Angebotsseite mit schema.org-Daten (script type=application/ld+json): OfferCatalog -> itemListElement[] -> item (Product) mit name, description, image, url und offers (price, validFrom, validThrough).",
+          "requests": [
+            {
+              "url": "https://www.penny.de/angebote"
+            }
+          ],
+          "extract": {
+            "type": "script",
+            "match": "type=\"application/ld\\+json\""
+          },
+          "items": "**[@type=OfferCatalog]/itemListElement/*/item",
+          "fields": {
+            "id": "t:penny:{url | afterLast:/}:{@validFrom}",
+            "title": "name",
+            "brand": "name | upperPrefix",
+            "description": "description",
+            "quantityText": "description",
+            "unitPriceText": "description",
+            "price": "offers/price",
+            "validFrom": "offers/validFrom | date",
+            "validUntil": "offers/validThrough | date || offers/priceValidUntil | date",
+            "note": "offers/description",
+            "imageUrl": "image",
+            "url": "url",
+            "categoryText": "name",
+            "categoryHint": "../../name"
+          },
+          "expectMin": 50
+        },
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Penny-Markt"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "nettonord",
+      "label": "Netto (Scottie)",
+      "patterns": [
+        "netto scottie",
+        "netto nord",
+        "netto (dansk)",
+        "netto dansk",
+        "netto supermarkt"
+      ],
+      "flyerUrl": "https://www.netto.de/angebote",
+      "color": "#FFE600",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Netto-Supermarkt"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "netto",
+      "label": "Netto Marken-Discount",
+      "patterns": [
+        "netto"
+      ],
+      "flyerUrl": "https://www.netto-online.de/filialangebote",
+      "color": "#FFD500",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Netto-Marken-Discount"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "norma",
+      "label": "Norma",
+      "patterns": [
+        "norma"
+      ],
+      "flyerUrl": "https://www.norma-online.de/de/angebote/",
+      "color": "#E30613",
+      "sources": [
+        {
+          "name": "Norma direkt",
+          "notes": "HTML-Seiten je Verkaufsstart (/de/angebote/ab-montag,-21.12.26/), verlinkt auf /de/angebote/. Produktkacheln: article.produktBoxContainer id=of_<nr> mit Klassen produktBox-txt-headline, produktBox-txt-inh, produktBox-txt-description, Preis im aria-label \"x,xx Euro\". Gilt bis Samstag.",
+          "requests": [
+            {
+              "url": "https://www.norma-online.de/de/angebote/",
+              "discover": {
+                "regex": "href=\"(/de/angebote/ab-[a-z]+,-(\\d{2}\\.\\d{2}\\.\\d{2})/)\"",
+                "vars": {
+                  "path": 1,
+                  "date": 2
+                }
+              },
+              "then": {
+                "url": "https://www.norma-online.de{path}"
+              }
+            }
+          ],
+          "extract": {
+            "type": "html",
+            "itemRegex": "<article class=\"[^\"]*produktBoxContainer[^\"]*\" id=\"of_(\\d+)\">(.*?)</article>"
+          },
+          "fields": {
+            "id": "t:norma:{$1}:{@validFrom}",
+            "title": "re:class=\"produktBox-txt-headline\"[^>]*>(.*?)</ | clean",
+            "brand": "re:<strong class=\"supplier\">(.*?)</strong> | clean",
+            "inh": "re:class=\"produktBox-txt-inh\"[^>]*>(.*?)</ | clean",
+            "descr": "re:class=\"produktBox-txt-description\"[^>]*>(.*?)</ | clean",
+            "description": [
+              "@inh",
+              "@descr | unless:@descr=Aus unserem Sortiment"
+            ],
+            "quantityText": "@inh",
+            "price": "re:aria-label=\"(\\d+,\\d{2}) Euro\" | number",
+            "oldPrice": "re:class=\"produktBox-cont-wrapper-uvp\"[^>]*>(.*?)</ | clean",
+            "unitPriceText": "reall:class=\"produktBox-txt-price\">(.*?)</li> | clean | joinAll:' ; '",
+            "app": "re:(?i)<img [^>]*alt=\"([^\"]*app[^\"]*)\" || reall:class=\"produktBox-txt-price\">([^<]*App[^<]*)</li>",
+            "note": "'Günstiger mit NORMA App' | when:@app",
+            "discountText": [
+              "re:<img [^>]*alt=\"([^\"]*)\"",
+              "'mit App' | when:@app"
+            ],
+            "permanent": "@descr | when:@descr=Aus unserem Sortiment",
+            "validFrom": "$date | date:dd.MM.yy",
+            "validUntil": "$date | date:dd.MM.yy | weekSaturday",
+            "imageUrl": "re:<img src=\"([^\"]+)\" | prefix:https://www.norma-online.de",
+            "url": "re:<a href=\"([^\"]+)\" | prefix:https://www.norma-online.de"
+          },
+          "expectMin": 30
+        },
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Norma"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "edeka",
+      "label": "Edeka",
+      "patterns": [
+        "edeka",
+        "e center",
+        "e-center",
+        "marktkauf",
+        "nah und gut",
+        "nah & gut",
+        "diska"
+      ],
+      "flyerUrl": "https://www.edeka.de/eh/angebote.jsp",
+      "color": "#FFD400",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Edeka",
+              "Marktkauf"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "rewe",
+      "label": "Rewe",
+      "patterns": [
+        "rewe",
+        "nahkauf"
+      ],
+      "flyerUrl": "https://www.rewe.de/angebote/",
+      "color": "#CC071E",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "REWE",
+              "nahkauf"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "kaufland",
+      "label": "Kaufland",
+      "patterns": [
+        "kaufland"
+      ],
+      "flyerUrl": "https://filiale.kaufland.de/angebote/aktuelle-woche.html",
+      "color": "#E10915",
+      "sources": [
+        {
+          "name": "Kaufland direkt",
+          "notes": "Angebotsübersicht mit allen Angeboten als JSON in window.SSR (beginnt mit {\"component\":\"OfferTemplate\"). props.offerData.cycles[].categories[].offers[] mit title (Marke), subtitle (Produkt), price, salesFrom/salesTo, basePrice, formattedOldPrice, loyaltyDiscount. Enthält auch die Rubrik Nächste Woche.",
+          "requests": [
+            {
+              "url": "https://filiale.kaufland.de/angebote/uebersicht.html?kloffer-week=current"
+            }
+          ],
+          "extract": {
+            "type": "marker",
+            "start": "{\"component\":\"OfferTemplate\"",
+            "end": "</script>"
+          },
+          "items": "props/offerData/cycles/*/categories/*/offers/*",
+          "fields": {
+            "id": "t:kaufland:{offerId}:{@validFrom}",
+            "title": "subtitle | trim || title | trim",
+            "brand": "title | trim | when:subtitle",
+            "description": [
+              "unit | trim",
+              "detailDescription | trim"
+            ],
+            "quantityText": "unit",
+            "normalPrice": "price | nonzero",
+            "price": "@normalPrice || loyaltyFormattedPrice | number",
+            "oldPrice": "formattedOldPrice || loyaltyFormattedOldPrice",
+            "unitPriceText": "basePrice | when:@normalPrice || loyaltyFormattedBasePrice || basePrice || formattedBasePrice",
+            "validFrom": "salesFrom || dateFrom",
+            "validUntil": "salesTo || dateTo",
+            "imageUrl": "listImage | suffix:?wid=300",
+            "url": "'https://filiale.kaufland.de/angebote/aktuelle-woche.html'",
+            "categoryHint": "../displayName",
+            "note": "'Mit Kaufland Card' | when:loyaltyDiscount>0"
+          },
+          "categoryMode": "preferText",
+          "expectMin": 100
+        },
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Kaufland"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "globus",
+      "label": "Globus",
+      "patterns": [
+        "globus"
+      ],
+      "flyerUrl": "https://www.globus.de/angebote/",
+      "color": "#0F7A3C",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Globus"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "tegut",
+      "label": "tegut",
+      "patterns": [
+        "tegut"
+      ],
+      "flyerUrl": "https://www.tegut.com/angebote-produkte/angebote.html",
+      "color": "#E2001A",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "tegut"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "hit",
+      "label": "HIT",
+      "patterns": [
+        "hit "
+      ],
+      "flyerUrl": "https://www.hit.de/angebote",
+      "color": "#004B93",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "HIT-Markt"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "famila",
+      "label": "famila",
+      "patterns": [
+        "famila"
+      ],
+      "flyerUrl": "https://www.famila-nordost.de/angebote/",
+      "color": "#E2001A",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "famila-Nordost"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "combi",
+      "label": "combi",
+      "patterns": [
+        "combi"
+      ],
+      "flyerUrl": "https://www.combi.de/angebote/",
+      "color": "#E30613",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "combi"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "vmarkt",
+      "label": "V-Markt",
+      "patterns": [
+        "v-markt",
+        "v markt",
+        "v-baumarkt"
+      ],
+      "flyerUrl": "https://www.v-markt.de/angebote",
+      "color": "#E2001A",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "V-Markt"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "denns",
+      "label": "denn's Biomarkt",
+      "patterns": [
+        "denn's",
+        "denns"
+      ],
+      "flyerUrl": "https://www.denns-biomarkt.de/angebote",
+      "color": "#7AB51D"
+    },
+    {
+      "key": "alnatura",
+      "label": "Alnatura",
+      "patterns": [
+        "alnatura"
+      ],
+      "flyerUrl": "https://www.alnatura.de/de-de/angebote/",
+      "color": "#6AA84F",
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Alnatura"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "dm",
+      "label": "dm",
+      "patterns": [
+        "=dm",
+        "^dm ",
+        "^dm-",
+        "dm-drogerie",
+        "dm drogerie"
+      ],
+      "flyerUrl": "https://www.dm.de/",
+      "color": "#2D3C8C",
+      "drugstore": true,
+      "sources": [
+        {
+          "name": "dm Produktsuche",
+          "notes": "dm hat keine Wochenprospekte. Öffentliche Produktsuche product-search.services.dmtech.com liefert products[] mit title, brandName, gtin, tileData.trackingData.price, tileData.price.tileInfos (Grundpreis), tileData.images[].tileSrc. Drosselt mit HTTP 429.",
+          "requests": [
+            {
+              "url": "https://product-search.services.dmtech.com/de/search/static?query={q|urlencode}&pageSize=6&currentPage=0",
+              "each": {
+                "q": {
+                  "list": [
+                    "Zahnpasta",
+                    "Duschgel",
+                    "Shampoo",
+                    "Deo",
+                    "Toilettenpapier",
+                    "Windeln",
+                    "Waschmittel",
+                    "Spülmittel"
+                  ],
+                  "userKeywords": true,
+                  "minLength": 3,
+                  "max": 16
+                }
+              },
+              "attempts": 1
+            }
+          ],
+          "search": {
+            "url": "https://product-search.services.dmtech.com/de/search/static?query={q|urlencode}&pageSize=6&currentPage=0",
+            "attempts": 1
+          },
+          "extract": {
+            "type": "json"
+          },
+          "items": "products/*",
+          "where": [
+            "gtin"
+          ],
+          "fields": {
+            "id": "gtin | prefix:dm:",
+            "title": "title | beforeLast:',' || title",
+            "brand": "brandName",
+            "description": "title | afterLast:','",
+            "quantityText": "title",
+            "price": "tileData/trackingData/price",
+            "unitPriceText": "tileData/price/tileInfos/0",
+            "validFrom": "$today",
+            "validUntil": "$today | plusDays:6",
+            "imageUrl": "tileData/images/0/tileSrc",
+            "url": "tileData/self | prefix:https://www.dm.de || 'https://www.dm.de'",
+            "categoryText": "t:{brandName} {title}",
+            "categoryHint": "tileData/trackingData/categories/* | joinAll:' '",
+            "note": "'dm-Dauerpreis'",
+            "tags": "'dauerpreis'"
+          },
+          "throttle": {
+            "group": "dm",
+            "concurrency": 2,
+            "delayMs": 250,
+            "cacheMinutes": 360,
+            "blockMinutes": 10
+          },
+          "allowEmpty": true,
+          "expectMin": 5,
+          "source": "dm",
+          "categoryMode": "preferText"
+        }
+      ]
+    },
+    {
+      "key": "rossmann",
+      "label": "Rossmann",
+      "patterns": [
+        "rossmann"
+      ],
+      "flyerUrl": "https://www.rossmann.de/de/angebote",
+      "color": "#C3002D",
+      "drugstore": true,
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Rossmann"
+            ],
+            "keywords": [
+              "Shampoo",
+              "Duschgel",
+              "Zahnpasta",
+              "Deo",
+              "Waschmittel",
+              "Toilettenpapier",
+              "Windeln",
+              "Gesichtscreme",
+              "Make-up",
+              "Rasierer",
+              "Vitamine",
+              "Spuelmittel"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "mueller",
+      "label": "Müller",
+      "patterns": [
+        "müller",
+        "mueller"
+      ],
+      "flyerUrl": "https://www.mueller.de/angebote/",
+      "color": "#F39200",
+      "drugstore": true,
+      "sources": [
+        {
+          "use": "kaufda",
+          "vars": {
+            "slugs": [
+              "Mueller"
+            ],
+            "keywords": [
+              "Shampoo",
+              "Duschgel",
+              "Zahnpasta",
+              "Deo",
+              "Waschmittel",
+              "Toilettenpapier",
+              "Windeln",
+              "Gesichtscreme",
+              "Make-up",
+              "Rasierer",
+              "Vitamine",
+              "Spuelmittel"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "budni",
+      "label": "Budni",
+      "patterns": [
+        "budni",
+        "budnikowsky"
+      ],
+      "flyerUrl": "https://www.budni.de/angebote",
+      "color": "#00539F",
+      "drugstore": true
+    }
+  ],
+  "searchAll": {
+    "use": "kaufda",
+    "vars": {
+      "slugs": [
+        "Angebote"
+      ]
+    },
+    "name": "kaufDA Suche über alle Händler",
+    "anyChain": true,
+    "search": {
+      "url": "https://www.kaufda.de/Angebote/{q|slugWord}",
+      "headers": {
+        "Cookie": "location={\"lat\":{lat},\"lng\":{lon}}"
+      },
+      "attempts": 1,
+      "notFoundEmpty": true
+    }
+  },
+  "ambiguous": [
+    {
+      "pattern": "aldi",
+      "northOf": 51.3,
+      "north": "aldinord",
+      "south": "aldisued"
+    }
+  ]
+}
